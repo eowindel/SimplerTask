@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Noter ses sujets à la volée et préparer sa revue d'activité.")]
 [assembly: AssemblyCompany("casarou")]
 [assembly: AssemblyCopyright("© 2026 casarou — Licence MIT")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyInformationalVersion("0.3.0")]
 
 namespace SimplerTasks
 {

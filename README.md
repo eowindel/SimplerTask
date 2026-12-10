@@ -2,7 +2,7 @@
 
 Un petit outil Windows pour noter ses tâches à la volée et préparer sa revue d'activité.
 
-**État : première version (0.2).** Un seul `.exe`, sans installation, à placer dans un dossier où tu peux écrire.
+**État : première version (0.2).** Sans installation : décompresser l'archive dans un dossier où tu peux écrire (WebView2, présent avec Edge, est nécessaire).
 
 - `Ctrl+Alt+Espace` masque ou affiche la colonne.
 - Entrée note un sujet à venir, `Ctrl+Entrée` un sujet déjà fait.
@@ -11,7 +11,7 @@ Un petit outil Windows pour noter ses tâches à la volée et préparer sa revue
 
 Les données restent dans `SimplerTasks.xml`, à côté du programme.
 
-Pour Porta[b]l Apps : placer `SimplerTasks.exe` et `portal.json` dans `apps\SimplerTasks\`.
+Pour Porta[b]l Apps : décompresser l'archive dans `apps\`, ce qui crée `apps\SimplerTasks\`.
 
 | Dossier ou fichier | Contenu |
 |---|---|

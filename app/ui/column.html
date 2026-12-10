@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SimplerTasks</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#17212b;--muted:#6b7a8c;--line:#e5eaf0;--accent:#0f766e;--accent-2:#14958a;--soft:#eef6f5;--warn:#b45309}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;border-left:1px solid var(--line);user-select:none;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+header{display:flex;align-items:center;gap:8px;padding:16px 16px 10px}
+h1{font:600 19px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+#badge{font-size:11px;font-weight:600;color:var(--accent);background:var(--soft);border-radius:999px;padding:2px 9px}
+#badge.unread::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:1px}
+#hide{margin-left:auto;font-size:12px;color:var(--muted);padding:5px 10px;border-radius:8px}
+#hide:hover{background:var(--line);color:var(--ink)}
+#counts{padding:0 16px 6px;font-size:12px;color:var(--muted)}
+
+main{flex:1;overflow-y:auto;padding:0 12px 12px}
+main::-webkit-scrollbar{width:8px}
+main::-webkit-scrollbar-thumb{background:#cfd7e0;border-radius:8px}
+h2{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:14px 4px 7px}
+.item{display:grid;grid-template-columns:28px 1fr;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 6px;margin-bottom:6px;transition:box-shadow .15s,transform .15s,border-color .15s}
+.item:hover{box-shadow:0 6px 18px rgba(23,33,43,.09);border-color:#d3dce5;transform:translateY(-1px)}
+.priority .item{border-left:3px solid var(--accent);padding-left:4px}
+.star{font-size:16px;line-height:20px;color:#b3bfcc;text-align:center}
+.star.on{color:var(--accent)}
+.star:hover{color:var(--accent-2)}
+.open{display:block;width:100%;text-align:left;min-width:0}
+.title{display:block;font-weight:600;overflow-wrap:anywhere}
+.next{display:block;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;align-items:center}
+.pill,.due{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:600;white-space:nowrap}
+.pill::before{content:"●";font-size:8px;margin-right:5px;vertical-align:1px}
+.neutral{background:#eceff3;color:#43536b}.blue{background:#e3eefd;color:#0b57b7}.yellow{background:#fdf1c4;color:#7a5600}
+.red{background:#fde7e4;color:#b42318}.green{background:#dff5e8;color:#066a45}
+.due{border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
+.due.week{background:#fdf1c4;border-color:#fdf1c4;color:#6b4b00}
+.due.soon{background:#ffd8a8;border-color:#ffd8a8;color:#5c2d00}
+.due.late{background:#c02a12;border-color:#c02a12;color:#fff}
+.alert{font-size:12px;color:var(--warn);font-weight:600}
+.done .item{background:transparent;padding-top:7px;padding-bottom:7px}
+.done .title{font-weight:400;color:var(--muted);text-decoration:line-through}
+.done .meta{display:none}
+.empty{text-align:center;color:var(--muted);padding:48px 20px}
+
+.dock{padding:12px;background:var(--card);border-top:1px solid var(--line)}
+#notice{font-size:12px;color:var(--warn);padding:0 2px 8px}
+#notice:empty{display:none}
+#capture{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:0;user-select:text}
+#capture:focus{background:var(--card);border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,118,110,.16)}
+.hint{font-size:11px;color:var(--muted);padding:6px 2px 10px}
+kbd{font:inherit;font-weight:600}
+#review{width:100%;background:var(--accent);color:#fff;font-weight:600;border-radius:10px;padding:10px}
+#review:hover{background:var(--accent-2)}
+footer{background:var(--card);text-align:center;font-size:11px;color:var(--muted);padding:0 8px 10px}
+footer button{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.item{transition:none}.item:hover{transform:none}}
+</style>
+</head>
+<body>
+<header><h1>Mes sujets</h1><button id="badge" hidden></button><button id="hide" title="Masquer (Ctrl+Alt+Espace pour réafficher)">Masquer</button></header>
+<div id="counts"></div>
+<main id="list"></main>
+<div class="dock">
+  <div id="notice" role="status"></div>
+  <input id="capture" placeholder="Noter un sujet…" autocomplete="off" spellcheck="true" aria-label="Nouveau sujet">
+  <div class="hint"><kbd>Entrée</kbd> : à venir · <kbd>Ctrl+Entrée</kbd> : déjà fait</div>
+  <button id="review">Préparer la revue</button>
+</div>
+<footer>© 2026 casarou · Licence MIT<br>
+  <button data-link="https://casarou.com">casarou.com</button> · <button data-link="mailto:contact@casarou.com">contact@casarou.com</button></footer>
+
+<script>
+const host = window.chrome && window.chrome.webview;
+const send = (...parts) => host && host.postMessage(parts.join('\n'));
+const $ = id => document.getElementById(id);
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
+
+function item(t) {
+  const row = el('div', 'item');
+  const star = el('button', 'star' + (t.star ? ' on' : ''), t.star ? '★' : '☆');
+  star.title = 'Priorité (3 maximum)';
+  star.onclick = () => send('star', t.id);
+  const open = el('button', 'open');
+  open.onclick = () => send('open', t.id);
+  open.append(el('span', 'title', t.title));
+  if (t.next) open.append(el('span', 'next', '→ ' + t.next));
+  const meta = el('span', 'meta');
+  meta.append(el('span', 'pill ' + t.color, t.label));
+  if (t.due) {
+    const due = el('span', 'due ' + t.level, t.due);
+    due.title = 'Date prévisionnelle';
+    meta.append(due);
+  }
+  if (t.alert) {
+    const alert = el('span', 'alert', '⚠ Alerte');
+    alert.title = t.alert;
+    meta.append(alert);
+  }
+  open.append(meta);
+  row.append(star, open);
+  return row;
+}
+
+// Appelée par l'application à chaque changement. La zone de saisie n'est jamais reconstruite.
+function render(state) {
+  const list = $('list'), top = list.scrollTop;
+  list.textContent = '';
+  for (const section of state.sections) {
+    const box = el('section', section.kind);
+    box.append(el('h2', '', section.title), ...section.items.map(item));
+    list.append(box);
+  }
+  if (!state.sections.length) list.append(el('div', 'empty', 'Rien pour le moment. Note ton premier sujet ci-dessous.'));
+  list.scrollTop = top;
+  $('counts').textContent = state.counts;
+  $('badge').textContent = state.version;
+  $('badge').className = state.unread ? 'unread' : '';
+  $('badge').title = state.unread ? 'Nouveautés' : 'Notes de version';
+  $('badge').hidden = false;
+}
+
+function notify(message) {
+  $('notice').textContent = message;
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => $('notice').textContent = '', 5000);
+}
+
+function focusCapture() { $('capture').focus(); }
+
+$('capture').addEventListener('keydown', e => {
+  const box = e.target;
+  if (e.key === 'Escape') box.value = '';
+  if (e.key === 'Enter' && !e.isComposing && box.value.trim()) {
+    send('add', e.ctrlKey ? '1' : '0', box.value.trim());
+    box.value = '';
+  }
+});
+$('hide').onclick = () => send('hide');
+$('badge').onclick = () => send('notes');
+$('review').onclick = () => send('review');
+document.querySelectorAll('[data-link]').forEach(b => b.onclick = () => send('link', b.dataset.link));
+addEventListener('contextmenu', e => { if (e.target.id !== 'capture') e.preventDefault(); });
+send('ready');
+</script>
+</body>
+</html>

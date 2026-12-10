@@ -3,6 +3,8 @@
 ## Organisation
 
 - `app/` : l'application (C# WinForms, un seul `.exe`). `./app/build.sh` lance les tests puis compile.
+  La colonne est une page web (`ui/column.html`) affichée par WebView2 ; ses données viennent de `ViewState.cs`.
+  Les DLL Microsoft sont dans `lib/` avec leur licence. Le rendu se vérifie dans Chromium.
   C# 5, compilé contre les définitions du .NET Framework (pas celles de Mono).
   La logique (`Model.cs`, `Review.cs`) reste sans interface, pour être testée par `tests/Tests.cs`.
   Tout le format de la page Confluence est dans `Review.cs`.

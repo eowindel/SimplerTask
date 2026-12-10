@@ -54,7 +54,6 @@ namespace SimplerTasks
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint key);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr w, string l);
 
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
@@ -82,16 +81,6 @@ namespace SimplerTasks
         {
             try { SetForegroundWindow(window); }
             catch (Exception) { /* absent hors Windows */ }
-        }
-
-        // Texte grisé affiché dans un champ vide.
-        public static void Placeholder(TextBox box, string text)
-        {
-            box.HandleCreated += delegate
-            {
-                try { SendMessage(box.Handle, 0x1501, (IntPtr)1, text); }
-                catch (Exception) { /* absent hors Windows */ }
-            };
         }
     }
 

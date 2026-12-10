@@ -1,4 +1,4 @@
-// La colonne : liste des sujets, saisie rapide, icône près de l'horloge.
+// La colonne (affichée par ui/column.html), l'icône près de l'horloge et le raccourci clavier.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -6,7 +6,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 namespace SimplerTasks
@@ -20,14 +23,11 @@ namespace SimplerTasks
         readonly Store store;
         Data data;
 
-        readonly ListBox list = new ListBox();
-        readonly TextBox capture = new TextBox();
-        readonly Label counts = new Label();
-        readonly Label notice = new Label();
-        readonly Button badge;
+        readonly WebView2 view = new WebView2();
+        bool ready;
+        string pendingNotice = "";
         readonly NotifyIcon tray = new NotifyIcon();
         readonly Timer clock = new Timer();
-        readonly ToolTip tips = new ToolTip();
         DetailForm detail;
         ReviewForm review;
         bool quitting;
@@ -42,83 +42,12 @@ namespace SimplerTasks
             Text = "SimplerTasks";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
-            Padding = new Padding(1, 0, 0, 0);
-            BackColor = Ui.Line;
 
-            // En-tête
-            TableLayoutPanel head = Panel(4);
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.Controls.Add(new Label { Text = "Mes sujets", AutoSize = true, Anchor = AnchorStyles.Left, Font = Ui.Font(11f, FontStyle.Bold) }, 0, 0);
-            badge = Ui.Button("", false);
-            badge.AutoSize = false;
-            badge.MinimumSize = Size.Empty;
-            badge.Size = new Size(Ui.S(60), Ui.S(26));
-            badge.Anchor = AnchorStyles.Left;
-            badge.Font = Ui.Font(8.25f, FontStyle.Bold);
-            badge.Click += delegate { ShowNotes(); };
-            head.Controls.Add(badge, 1, 0);
-            counts.AutoSize = true;
-            counts.Anchor = AnchorStyles.Right;
-            counts.ForeColor = Ui.Muted;
-            counts.Font = Ui.Font(8.25f, FontStyle.Regular);
-            head.Controls.Add(counts, 2, 0);
-            Button hide = Ui.Button("Masquer", false);
-            hide.Anchor = AnchorStyles.Right;
-            hide.Click += delegate { HideAll(); };
-            tips.SetToolTip(hide, "Avant un partage d'écran. Ctrl+Alt+Espace pour réafficher.");
-            head.Controls.Add(hide, 3, 0);
-
-            // Liste
-            list.Dock = DockStyle.Fill;
-            list.BorderStyle = BorderStyle.None;
-            list.DrawMode = DrawMode.OwnerDrawFixed;
-            list.ItemHeight = Ui.S(34);
-            list.IntegralHeight = false;
-            list.DrawItem += DrawRow;
-            list.MouseClick += ClickRow;
-            list.KeyDown += delegate(object s, KeyEventArgs e)
-            {
-                Topic t = list.SelectedItem as Topic;
-                if (t != null && e.KeyCode == Keys.Enter) { OpenDetail(t); e.SuppressKeyPress = true; }
-            };
-            list.Resize += delegate { list.Invalidate(); };
-
-            // Bas de colonne
-            TableLayoutPanel foot = Panel(1);
-            foot.Dock = DockStyle.Bottom;
-            foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            notice.AutoSize = true;
-            notice.ForeColor = Ui.Alert;
-            notice.Visible = false;
-            capture.Dock = DockStyle.Top;
-            capture.Font = Ui.Font(11f, FontStyle.Regular);
-            Ui.Placeholder(capture, "Noter… puis Entrée");
-            capture.KeyDown += CaptureKey;
-            Label hint = new Label { Text = "Entrée : à venir · Ctrl+Entrée : déjà fait", AutoSize = true, ForeColor = Ui.Muted, Font = Ui.Font(8.25f, FontStyle.Regular) };
-            Button prepare = Ui.Button("Préparer la revue", true);
-            prepare.Dock = DockStyle.Top;
-            prepare.Click += delegate { OpenReview(); };
-            foot.Controls.Add(notice);
-            foot.Controls.Add(capture);
-            foot.Controls.Add(hint);
-            foot.Controls.Add(prepare);
-
-            LinkLabel footer = Footer();
-
-            Panel middle = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, Ui.S(4), 0, 0) };
-            middle.Controls.Add(list);
-            // L'ordre d'ajout fixe l'empilement : le centre d'abord, puis les bords.
-            Controls.Add(middle);
-            Controls.Add(head);
-            Controls.Add(foot);
-            Controls.Add(footer);
+            view.Dock = DockStyle.Fill;
+            view.DefaultBackgroundColor = Color.FromArgb(0xf5, 0xf7, 0xfa);
+            Controls.Add(view);
 
             BuildTray();
-            RefreshBadge();
-            RefreshList();
             Dock_();
 
             // Les dates changent de couleur au fil des jours, même sans action.
@@ -128,166 +57,97 @@ namespace SimplerTasks
             SystemEvents.DisplaySettingsChanged += ScreensChanged;
         }
 
-        static TableLayoutPanel Panel(int columns)
+        // ---------- Colonne (page web) ----------
+
+        async void StartView()
         {
-            return new TableLayoutPanel
+            try
             {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = columns,
-                BackColor = Color.White,
-                Padding = new Padding(Ui.S(8))
-            };
+                // Le profil du moteur web va dans le profil Windows, pas à côté du programme.
+                string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimplerTasks", "WebView2");
+                CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, profile);
+                await view.EnsureCoreWebView2Async(environment);
+                CoreWebView2Settings settings = view.CoreWebView2.Settings;
+                settings.AreDevToolsEnabled = false;
+                settings.AreBrowserAcceleratorKeysEnabled = false;
+                settings.IsZoomControlEnabled = false;
+                settings.IsStatusBarEnabled = false;
+                view.CoreWebView2.WebMessageReceived += Received;
+                view.CoreWebView2.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs f) { Log.Write("Moteur web arrêté : " + f.ProcessFailedKind); };
+                view.NavigateToString(Resource("column.html"));
+            }
+            catch (Exception ex)
+            {
+                Log.Fail(new InvalidOperationException("L'affichage n'a pas pu démarrer (WebView2). La version 0.2.0 reste utilisable avec les mêmes données.\n\n" + ex.Message, ex));
+                quitting = true;
+                Close();
+            }
         }
 
-        static LinkLabel Footer()
+        static string Resource(string name)
         {
-            const string text = "© 2026 casarou · Licence MIT\ncasarou.com · contact@casarou.com";
-            LinkLabel footer = new LinkLabel
-            {
-                Text = text,
-                Dock = DockStyle.Bottom,
-                Height = Ui.S(40),
-                TextAlign = ContentAlignment.MiddleCenter,
-                BackColor = Color.White,
-                ForeColor = Ui.Muted,
-                LinkColor = Ui.Accent,
-                Font = Ui.Font(8f, FontStyle.Regular)
-            };
-            footer.Links.Clear();
-            footer.Links.Add(text.IndexOf("\ncasarou.com") + 1, "casarou.com".Length, "https://casarou.com");
-            footer.Links.Add(text.IndexOf("contact@"), "contact@casarou.com".Length, "mailto:contact@casarou.com");
-            footer.LinkClicked += delegate(object s, LinkLabelLinkClickedEventArgs e)
-            {
-                try { System.Diagnostics.Process.Start((string)e.Link.LinkData); }
-                catch (Exception) { MessageBox.Show((string)e.Link.LinkData, "Adresse"); }
-            };
-            return footer;
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                return reader.ReadToEnd();
         }
 
-        // ---------- Liste ----------
+        void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            string[] message = e.TryGetWebMessageAsString().Split(new[] { '\n' });
+            // Les fenêtres s'ouvrent après le retour au moteur web, qui n'accepte pas d'être bloqué ici.
+            BeginInvoke((MethodInvoker)delegate { Handle_(message); });
+        }
+
+        void Handle_(string[] message)
+        {
+            switch (message[0])
+            {
+                case "ready": ready = true; RefreshList(); Notify(pendingNotice); FocusCapture(); break;
+                case "hide": HideAll(); break;
+                case "notes": ShowNotes(); break;
+                case "review": OpenReview(); break;
+                case "add":
+                    if (message.Length < 3 || message[2].Trim().Length == 0) return;
+                    data.Add(message[2], message[1] == "1", DateTime.Today);
+                    Save();
+                    RefreshList();
+                    break;
+                case "star":
+                case "open":
+                    Topic t = data.Topics.FirstOrDefault(x => x.Id == message[1]);
+                    if (t == null) return;
+                    if (message[0] == "open") OpenDetail(t);
+                    else if (data.ToggleStar(t)) { Save(); RefreshList(); }
+                    else Notify(t.IsOpen ? "Déjà 3 priorités : retires-en une d'abord." : "Un sujet terminé ne peut pas être prioritaire.");
+                    break;
+                case "link":
+                    if (message[1] != "https://casarou.com" && message[1] != "mailto:contact@casarou.com") return;
+                    try { System.Diagnostics.Process.Start(message[1]); }
+                    catch (Exception) { MessageBox.Show(this, message[1], "Adresse"); }
+                    break;
+            }
+        }
 
         public void RefreshList()
         {
-            int top = list.TopIndex;
-            list.BeginUpdate();
-            list.Items.Clear();
-            Section("PRIORITÉS", data.Priorities());
-            Section("EN COURS", data.Active().Where(t => !t.Star));
-            Section("À VENIR", data.Upcoming().Where(t => !t.Star));
-            Section("TERMINÉ DEPUIS LA DERNIÈRE REVUE", data.Recent());
-            if (list.Items.Count == 0) list.Items.Add("Note ton premier sujet en bas.");
-            if (top < list.Items.Count) list.TopIndex = top;
-            list.EndUpdate();
-            counts.Text = data.Active().Count() + " en cours · " + data.Upcoming().Count() + " à venir";
+            if (!ready) return;
+            string state = new JavaScriptSerializer().Serialize(ViewState.Build(data, DateTime.Today, ShortVersion(Application.ProductVersion), Unread()));
+            view.ExecuteScriptAsync("render(" + state + ")");
         }
 
-        void Section(string title, IEnumerable<Topic> topics)
+        void FocusCapture()
         {
-            List<Topic> found = topics.ToList();
-            if (found.Count == 0) return;
-            list.Items.Add(title);
-            foreach (Topic t in found) list.Items.Add(t);
-        }
-
-        void DrawRow(object sender, DrawItemEventArgs e)
-        {
-            if (e.Index < 0) return;
-            Graphics g = e.Graphics;
-            Rectangle r = e.Bounds;
-            object item = list.Items[e.Index];
-            const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
-
-            string header = item as string;
-            bool selected = header == null && (e.State & DrawItemState.Selected) != 0;
-            using (Brush back = new SolidBrush(selected ? Ui.Soft : Color.White)) g.FillRectangle(back, r);
-
-            if (header != null)
-            {
-                using (Font bold = Ui.Font(7.75f, FontStyle.Bold))
-                    TextRenderer.DrawText(g, header, bold, new Rectangle(r.X + Ui.S(10), r.Y + Ui.S(6), r.Width, r.Height - Ui.S(6)), Ui.Muted, flags);
-                return;
-            }
-
-            Topic t = (Topic)item;
-            using (Font star = Ui.Font(11f, FontStyle.Regular))
-                TextRenderer.DrawText(g, t.Star ? "★" : "☆", star, new Rectangle(r.X + Ui.S(6), r.Y, Ui.S(24), r.Height), t.Star ? Ui.Accent : Ui.Muted, flags);
-
-            int right = r.Right - Ui.S(8);
-            using (Font small = Ui.Font(7.75f, FontStyle.Bold))
-            {
-                string[] pill = Review.Pill(t.Status);
-                right = Chip(g, Review.Label(t.Status).ToUpperInvariant(), small, ColorTranslator.FromHtml(pill[1]), ColorTranslator.FromHtml(pill[2]), right, r);
-
-                if (t.IsOpen && t.Due.Length > 0)
-                {
-                    DueLevel level = Dates.Level(t, DateTime.Today);
-                    Color back = level == DueLevel.Late ? Color.FromArgb(0xbf, 0x26, 0x00)
-                               : level == DueLevel.Soon ? Color.FromArgb(0xff, 0xcf, 0x99)
-                               : level == DueLevel.Week ? Color.FromArgb(0xff, 0xf0, 0xb3)
-                               : Color.White;
-                    Color fore = level == DueLevel.Late ? Color.White : level == DueLevel.Far ? Ui.Muted : Ui.Ink;
-                    right = Chip(g, Dates.Short(t.Due, false), small, back, fore, right, r);
-                }
-
-                if (t.IsOpen && t.Alert.Trim().Length > 0)
-                {
-                    right -= Ui.S(20);
-                    TextRenderer.DrawText(g, "⚠", list.Font, new Rectangle(right, r.Y, Ui.S(20), r.Height), Ui.Alert, flags);
-                }
-            }
-
-            int left = r.X + Ui.S(32);
-            TextRenderer.DrawText(g, t.Title, list.Font, new Rectangle(left, r.Y, Math.Max(0, right - left - Ui.S(4)), r.Height), Ui.Ink, flags | TextFormatFlags.EndEllipsis);
-        }
-
-        // Dessine une pastille collée à « right » et rend la nouvelle limite droite.
-        static int Chip(Graphics g, string text, Font font, Color back, Color fore, int right, Rectangle row)
-        {
-            Size size = TextRenderer.MeasureText(text, font);
-            Rectangle box = new Rectangle(right - size.Width - Ui.S(4), row.Y + (row.Height - size.Height - Ui.S(2)) / 2, size.Width + Ui.S(4), size.Height + Ui.S(2));
-            using (Brush b = new SolidBrush(back)) g.FillRectangle(b, box);
-            TextRenderer.DrawText(g, text, font, box, fore, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
-            return box.Left - Ui.S(5);
-        }
-
-        void ClickRow(object sender, MouseEventArgs e)
-        {
-            if (e.Button != MouseButtons.Left) return;
-            int index = list.IndexFromPoint(e.Location);
-            if (index < 0 || !list.GetItemRectangle(index).Contains(e.Location)) return;
-            Topic t = list.Items[index] as Topic;
-            if (t == null) return;
-
-            if (e.X >= Ui.S(32)) { OpenDetail(t); return; }
-            if (data.ToggleStar(t)) { Save(); RefreshList(); }
-            else Notify(t.IsOpen ? "Déjà 3 priorités : retires-en une d'abord." : "Un sujet terminé ne peut pas être prioritaire.");
+            if (!ready) return;
+            view.Focus();
+            view.ExecuteScriptAsync("focusCapture()");
         }
 
         // ---------- Actions ----------
 
-        void CaptureKey(object sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; capture.Clear(); return; }
-            if (e.KeyCode != Keys.Enter) return;
-            e.SuppressKeyPress = true;
-            if (capture.Text.Trim().Length == 0) return;
-            Topic added = data.Add(capture.Text, e.Control, DateTime.Today);
-            capture.Clear();
-            Save();
-            RefreshList();
-            list.TopIndex = Math.Max(0, list.Items.IndexOf(added) - 3);
-        }
-
         void Notify(string message)
         {
-            notice.Text = message;
-            notice.Visible = message.Length > 0;
-            if (message.Length == 0) return;
-            Timer t = new Timer { Interval = 5000 };
-            t.Tick += delegate { t.Dispose(); notice.Visible = false; };
-            t.Start();
+            if (!ready) { pendingNotice = message; return; }
+            if (message.Length > 0) view.ExecuteScriptAsync("notify(" + new JavaScriptSerializer().Serialize(message) + ")");
         }
 
         bool Save()
@@ -324,7 +184,7 @@ namespace SimplerTasks
             foreach (Form f in OwnedForms) f.Show();
             Activate();
             Ui.BringToFront(Handle);
-            capture.Focus();
+            FocusCapture();
         }
 
         void HideAll()
@@ -418,12 +278,10 @@ namespace SimplerTasks
             return "v" + (v.EndsWith(".0") && v.Split(new[] { '.' }).Length == 3 ? v.Substring(0, v.Length - 2) : v);
         }
 
-        void RefreshBadge()
+        bool Unread()
         {
-            bool unread = true;
-            try { unread = File.ReadAllText(SeenFile).Trim() != Application.ProductVersion; }
-            catch (Exception) { /* jamais ouvert, ou lecture impossible */ }
-            badge.Text = ShortVersion(Application.ProductVersion) + (unread ? " ●" : "");
+            try { return File.ReadAllText(SeenFile).Trim() != Application.ProductVersion; }
+            catch (Exception) { return true; /* jamais ouvert, ou lecture impossible */ }
         }
 
         void ShowNotes()
@@ -464,7 +322,7 @@ namespace SimplerTasks
 
             try { File.WriteAllText(SeenFile, Application.ProductVersion); }
             catch (Exception) { /* le point restera affiché */ }
-            RefreshBadge();
+            RefreshList();
         }
 
         // ---------- Fenêtre ----------
@@ -478,7 +336,7 @@ namespace SimplerTasks
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            capture.Focus();
+            StartView();
         }
 
         protected override void WndProc(ref Message m)

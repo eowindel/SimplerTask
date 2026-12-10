@@ -1,5 +1,10 @@
 # Notes de version
 
+## [0.3.0] — 2026-12-10
+
+### Améliorations
+- Nouvelle apparence de la colonne : cartes, pastilles de statut, prochaine étape visible sous chaque sujet.
+
 ## [0.2.0] — 2026-12-10
 
 ### Nouveautés
