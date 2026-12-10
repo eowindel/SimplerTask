@@ -1,5 +1,11 @@
 # Notes de version
 
+## [0.1.1] — 2026-12-10
+
+### Corrections
+- Le programme écrit un journal de démarrage et affiche un message en cas d'erreur.
+- Lancement depuis un dossier réseau : l'icône ne fait plus échouer le démarrage.
+
 ## [0.1.0] — 2026-12-10
 
 ### Nouveautés

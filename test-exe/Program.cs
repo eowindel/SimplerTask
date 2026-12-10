@@ -14,12 +14,30 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Vérifie que SimplerTasks pourra fonctionner sur ce poste.")]
 [assembly: AssemblyCompany("casarou")]
 [assembly: AssemblyCopyright("© 2026 casarou — Licence MIT")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
-[assembly: AssemblyInformationalVersion("0.1.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyFileVersion("0.1.1.0")]
+[assembly: AssemblyInformationalVersion("0.1.1")]
 
 namespace SimplerTasksTest
 {
+    // Journal de démarrage, dans le dossier temporaire de l'utilisateur (toujours accessible en écriture).
+    static class Log
+    {
+        static readonly string FilePath = Path.Combine(Path.GetTempPath(), "TestSimplerTasks.log");
+
+        public static void Write(string message)
+        {
+            try { File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + message + Environment.NewLine); }
+            catch (Exception) { /* le journal ne doit jamais empêcher le programme de tourner */ }
+        }
+
+        public static void Fail(Exception ex)
+        {
+            Write("ERREUR : " + ex);
+            MessageBox.Show(ex.Message + "\n\nDétails : " + FilePath, "SimplerTasks – erreur");
+        }
+    }
+
     class MainForm : Form
     {
         const int HotkeyId = 1;
@@ -101,7 +119,9 @@ namespace SimplerTasksTest
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Afficher", null, delegate { Reveal(); });
             menu.Items.Add("Quitter", null, delegate { Close(); });
-            tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            // ExtractAssociatedIcon échoue sur un chemin réseau (\\serveur\...) : icône standard dans ce cas.
+            try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+            catch (Exception ex) { Log.Write("Icône non lue : " + ex.Message); tray.Icon = SystemIcons.Application; }
             tray.Text = "SimplerTasks – test";
             tray.ContextMenuStrip = menu;
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) Reveal(); };
@@ -236,9 +256,18 @@ namespace SimplerTasksTest
         [STAThread]
         static void Main()
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            Log.Write("Démarrage depuis " + Application.ExecutablePath);
+            try
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e) { Log.Fail(e.Exception); };
+                MainForm form = new MainForm();
+                form.Shown += delegate { Log.Write("Fenêtre affichée en " + form.Bounds); };
+                Application.Run(form);
+                Log.Write("Fermeture normale");
+            }
+            catch (Exception ex) { Log.Fail(ex); }
         }
     }
 }
