@@ -1,5 +1,10 @@
 # Notes de version
 
+## [0.1.2] — 2026-12-10
+
+### Corrections
+- Le programme ne s'arrête plus au lancement sous Windows (« Méthode introuvable »).
+
 ## [0.1.1] — 2026-12-10
 
 ### Corrections

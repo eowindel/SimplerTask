@@ -14,9 +14,9 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Vérifie que SimplerTasks pourra fonctionner sur ce poste.")]
 [assembly: AssemblyCompany("casarou")]
 [assembly: AssemblyCopyright("© 2026 casarou — Licence MIT")]
-[assembly: AssemblyVersion("0.1.1.0")]
-[assembly: AssemblyFileVersion("0.1.1.0")]
-[assembly: AssemblyInformationalVersion("0.1.1")]
+[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyFileVersion("0.1.2.0")]
+[assembly: AssemblyInformationalVersion("0.1.2")]
 
 namespace SimplerTasksTest
 {
@@ -206,7 +206,7 @@ namespace SimplerTasksTest
         // « 0.1.0 » devient « v0.1 ».
         static string ShortVersion(string v)
         {
-            return "v" + (v.EndsWith(".0") && v.Split('.').Length == 3 ? v.Substring(0, v.Length - 2) : v);
+            return "v" + (v.EndsWith(".0") && v.Split(new[] { '.' }).Length == 3 ? v.Substring(0, v.Length - 2) : v);
         }
 
         void RefreshBadge()
@@ -221,7 +221,7 @@ namespace SimplerTasksTest
         {
             StringBuilder text = new StringBuilder();
             bool inRelease = false;
-            foreach (string raw in changelog.Split('\n'))
+            foreach (string raw in changelog.Split(new[] { '\n' }))
             {
                 string line = raw.TrimEnd('\r');
                 if (line.StartsWith("## ")) { inRelease = true; text.AppendLine(line.Substring(3).Replace("[", "").Replace("]", "")); }
