@@ -1,67 +1,74 @@
-// Aperçu de la revue, copie vers Confluence et « Revue faite ».
+// La fenêtre de revue (affichée par ui/review.html) : aperçu, copie vers Confluence, « Revue faite ».
 using System;
 using System.Drawing;
 using System.IO;
 using System.Text;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace SimplerTasks
 {
     class ReviewForm : Form
     {
-        readonly Label info = new Label();
+        readonly WebView2 view = new WebView2();
+        readonly Action reviewed;
+        readonly string html, text;
 
         public ReviewForm(Data data, Action reviewed)
         {
-            string html = Review.Html(data);
-            string text = Review.Text(data);
+            this.reviewed = reviewed;
+            html = Review.Html(data);
+            text = Review.Text(data);
 
             Ui.Prepare(this);
             Text = "Ma revue";
             Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            ClientSize = new Size(Math.Min(Ui.S(940), area.Width - Ui.S(60)), Math.Min(Ui.S(640), area.Height - Ui.S(80)));
+            ClientSize = new Size(Math.Min(Ui.S(960), area.Width - Ui.S(60)), Math.Min(Ui.S(660), area.Height - Ui.S(80)));
             StartPosition = FormStartPosition.CenterScreen;
 
-            FlowLayoutPanel bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(Ui.S(8)) };
-            Button copy = Ui.Button("Copier pour Confluence", true);
-            copy.Click += delegate { Copy(html, text); };
-            Button browser = Ui.Button("Ouvrir dans le navigateur", false);
-            browser.Click += delegate { OpenInBrowser(html); };
-            Button done = Ui.Button("Revue faite", false);
-            done.Click += delegate
-            {
-                if (MessageBox.Show(this, "Retirer les sujets terminés de « Réalisé récemment » ?", "Revue faite", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-                reviewed();
-                Close();
-            };
-            info.AutoSize = true;
-            info.ForeColor = Ui.Muted;
-            info.Margin = new Padding(Ui.S(8), Ui.S(10), 0, 0);
-            bar.Controls.AddRange(new Control[] { copy, browser, done, info });
+            view.Dock = DockStyle.Fill;
+            view.DefaultBackgroundColor = Color.FromArgb(0xf5, 0xf7, 0xfa);
+            Controls.Add(view);
+        }
 
-            Control preview;
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
             try
             {
-                preview = new WebBrowser
-                {
-                    DocumentText = Review.Document(html),
-                    AllowWebBrowserDrop = false,
-                    IsWebBrowserContextMenuEnabled = false
-                };
+                await Web.Start(view);
+                view.CoreWebView2.WebMessageReceived += Received;
+                view.NavigateToString(Web.Resource("review.html").Replace("<!--PAGE-->", html));
+                view.Focus();
             }
             catch (Exception ex)
             {
-                // Sans composant web, l'aperçu en texte suffit : la copie reste complète.
-                Log.Write("Aperçu web indisponible : " + ex.Message);
-                preview = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Text = text };
+                if (IsDisposed) return;   // fenêtre refermée pendant le démarrage
+                Log.Fail(ex);
+                Close();
             }
-            preview.Dock = DockStyle.Fill;
-
-            Controls.Add(preview);
-            Controls.Add(bar);
         }
 
-        void Copy(string html, string text)
+        void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            string message = e.TryGetWebMessageAsString();
+            BeginInvoke((MethodInvoker)delegate
+            {
+                if (message == "copy") Copy();
+                else if (message == "browser") OpenInBrowser();
+                else if (message == "done") { reviewed(); Close(); }
+                else if (message == "close") Close();
+            });
+        }
+
+        void Say(string message)
+        {
+            view.ExecuteScriptAsync("say(" + new JavaScriptSerializer().Serialize(message) + ")");
+        }
+
+        void Copy()
         {
             try
             {
@@ -69,16 +76,16 @@ namespace SimplerTasks
                 data.SetData(DataFormats.Html, false, new MemoryStream(Review.ClipboardHtml(html)));
                 data.SetData(DataFormats.UnicodeText, text);
                 Clipboard.SetDataObject(data, true);
-                info.Text = "Copié. Colle dans Confluence avec Ctrl+V.";
+                Say("Copié. Colle dans Confluence avec Ctrl+V.");
             }
             catch (Exception ex)
             {
                 Log.Write("Copie impossible : " + ex);
-                info.Text = "La copie a échoué : " + ex.Message;
+                Say("La copie a échoué : " + ex.Message);
             }
         }
 
-        void OpenInBrowser(string html)
+        void OpenInBrowser()
         {
             try
             {

@@ -67,6 +67,18 @@ static class Tests
         Check(Position(all, "EndHTML:") == clip.Length, "fin du HTML");
         Check(Encoding.UTF8.GetString(clip, Position(all, "StartHTML:"), 6) == "<html>", "début du HTML");
 
+        // Fiche
+        var fields = new System.Collections.Generic.Dictionary<string, object> {
+            { "title", " Nouveau titre " }, { "status", 4 }, { "due", "2027-02-01" }, { "goal", "but" }, { "now", "" }, { "next", null }, { "alert", "" }, { "notes", "n\nm" } };
+        Check(d.Update(f.Id, fields, today), "fiche enregistrée");
+        Check(f.Title == "Nouveau titre" && f.Status == Status.Termine && !f.Star && f.Due == "2027-02-01" && f.Next == "" && f.Notes == "n\nm", "contenu de la fiche");
+        fields["title"] = "  ";
+        Check(!d.Update(f.Id, fields, today) && f.Title == "Nouveau titre", "titre vide refusé");
+        fields["title"] = "x"; fields["status"] = 99; fields["due"] = "pas une date";
+        Check(d.Update(f.Id, fields, today) && f.Status == Status.Termine && f.Due == "", "valeurs invalides ignorées");
+        Check(!d.Update("inconnu", fields, today), "sujet inconnu");
+        Check(ViewState.Releases("# T\r\n## [1.0.0] — x\r\n### A\r\n- un\r\n  suite\r\n- deux\r\n").Count == 1, "notes de version");
+
         // Enregistrement
         string folder = Path.Combine(Path.GetTempPath(), "st-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);

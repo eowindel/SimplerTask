@@ -58,6 +58,27 @@ kbd{font:inherit;font-weight:600}
 #review:hover{background:var(--accent-2)}
 footer{background:var(--card);text-align:center;font-size:11px;color:var(--muted);padding:0 8px 10px}
 footer button{color:var(--accent)}
+.sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg);transform:translateX(100%);visibility:hidden;transition:transform .2s ease,visibility .2s}
+.sheet.shown{transform:none;visibility:visible}
+.sheet header{padding-bottom:8px}
+.back{margin-left:auto;font-size:12px;color:var(--muted);padding:5px 10px;border-radius:8px}
+.back:hover{background:var(--line);color:var(--ink)}
+.body{flex:1;overflow-y:auto;padding:4px 16px 16px;user-select:text}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:12px}
+label input,label textarea,label select{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:0}
+label textarea{resize:vertical;min-height:58px}
+label :focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,118,110,.16)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:var(--card);border-top:1px solid var(--line)}
+.actions button{border:1px solid var(--line);border-radius:10px;padding:9px;font-weight:600}
+.actions button:hover{background:var(--bg)}
+.actions .primary,.actions .primary:hover{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:#fff}
+.actions .sure{border-color:#c02a12;color:#c02a12}
+.release{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.release h3{font-size:14px}
+.release h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.release ul{padding-left:18px}
+.release li{margin:3px 0}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
 @media (prefers-reduced-motion:reduce){.item{transition:none}.item:hover{transform:none}}
 </style>
@@ -75,6 +96,30 @@ footer button{color:var(--accent)}
 <footer>© 2026 casarou · Licence MIT<br>
   <button data-link="https://casarou.com">casarou.com</button> · <button data-link="mailto:contact@casarou.com">contact@casarou.com</button></footer>
 
+<section class="sheet" id="sheet" aria-label="Fiche du sujet">
+  <header><h1>Sujet</h1><button class="back" id="cancel">Annuler</button></header>
+  <div class="body">
+    <label>Titre<input id="f-title"></label>
+    <div class="pair">
+      <label>Statut<select id="f-status"></select></label>
+      <label>Date prévisionnelle<input type="date" id="f-due"></label>
+    </div>
+    <label>Objectif<textarea id="f-goal"></textarea></label>
+    <label>Ce que je fais actuellement<textarea id="f-now"></textarea></label>
+    <label>Prochaine étape<textarea id="f-next"></textarea></label>
+    <label>⚠ Arbitrage ou alerte (laisser vide si aucun)<textarea id="f-alert"></textarea></label>
+    <label>Notes personnelles (jamais copiées dans la revue)<textarea id="f-notes" rows="4"></textarea></label>
+  </div>
+  <div class="actions">
+    <button class="primary" id="save">Enregistrer</button>
+    <button id="finish">Marquer terminé</button>
+    <button id="delete">Supprimer</button>
+  </div>
+</section>
+<section class="sheet" id="notes" aria-label="Notes de version">
+  <header><h1>Notes de version</h1><button class="back" id="notes-close">Fermer</button></header>
+  <div class="body" id="releases"></div>
+</section>
 <script>/*THREE*/</script>
 <script>/*FX*/</script>
 <script>
@@ -96,7 +141,7 @@ function item(t) {
   star.title = 'Priorité (3 maximum)';
   star.onclick = () => send('star', t.id);
   const open = el('button', 'open');
-  open.onclick = () => send('open', t.id);
+  open.onclick = () => openSheet(t.id);
   open.append(el('span', 'title', t.title));
   if (t.next) open.append(el('span', 'next', '→ ' + t.next));
   const meta = el('span', 'meta');
@@ -154,6 +199,7 @@ function render(state) {
   const items = new Map(state.sections.flatMap(s => s.items).map(t => [t.id, t]));
   const found = known && state.animations ? changes(known, items) : [];
   known = items;
+  statuses = state.statuses;
   const gone = positions();
   const list = $('list'), top = list.scrollTop;
   list.textContent = '';
@@ -183,21 +229,105 @@ function notify(message) {
   notify.timer = setTimeout(() => $('notice').textContent = '', 5000);
 }
 
-function focusCapture() { $('capture').focus(); }
+function focusCapture() {
+  if (!document.querySelector('.sheet.shown')) $('capture').focus();
+}
+
+// ---------- Fiche ----------
+
+const NAMES = ['title', 'status', 'due', 'goal', 'now', 'next', 'alert', 'notes'];
+let statuses = [], edited = null, initial = '', discard = false;
+
+const values = () => Object.fromEntries(NAMES.map(n => [n, $('f-' + n).value]));
+const dirty = () => JSON.stringify(values()) !== initial;
+
+function openSheet(id) {
+  const fields = known.get(id).fields;
+  edited = id;
+  discard = false;
+  $('f-status').replaceChildren(...statuses.map((label, i) => new Option(label, i)));
+  for (const n of NAMES) $('f-' + n).value = fields[n];
+  initial = JSON.stringify(values());
+  $('cancel').textContent = 'Annuler';
+  $('delete').className = '';
+  $('delete').textContent = 'Supprimer';
+  document.querySelector('#sheet .body').scrollTop = 0;
+  $('sheet').classList.add('shown');
+  setTimeout(() => $('f-title').focus(), 60);
+}
+
+function closeSheet() {
+  $('sheet').classList.remove('shown');
+  $('notes').classList.remove('shown');
+  edited = null;
+  $('capture').focus();
+}
+
+// Une saisie non enregistrée ne se perd pas sur une seule touche.
+function cancelSheet() {
+  if (dirty() && !discard) {
+    discard = true;
+    $('cancel').textContent = 'Abandonner la saisie ?';
+    return;
+  }
+  closeSheet();
+}
+
+function saveSheet(forced) {
+  const fields = values();
+  if (!fields.title.trim()) { $('f-title').focus(); $('f-title').placeholder = 'Le sujet doit avoir un titre'; return; }
+  if (forced !== undefined) fields.status = String(forced);
+  const message = JSON.stringify({ id: edited, ...fields });
+  closeSheet();
+  send('save', message);
+}
+
+$('save').onclick = () => saveSheet();
+$('finish').onclick = () => saveSheet(4);
+$('cancel').onclick = cancelSheet;
+$('delete').onclick = () => {
+  const b = $('delete');
+  if (!b.classList.contains('sure')) { b.className = 'sure'; b.textContent = 'Confirmer ?'; return; }
+  const id = edited;
+  closeSheet();
+  send('delete', id);
+};
+
+function setReleases(releases) {
+  $('releases').replaceChildren(...releases.map(r => {
+    const box = el('article', 'release');
+    box.append(el('h3', '', r.title));
+    for (const group of r.groups) {
+      const list = el('ul');
+      list.append(...group.items.map(i => el('li', '', i)));
+      box.append(el('h4', '', group.title), list);
+    }
+    return box;
+  }));
+}
+
+$('notes-close').onclick = closeSheet;
+
+addEventListener('keydown', e => {
+  if ($('sheet').classList.contains('shown')) {
+    if (e.key === 'Escape') { e.preventDefault(); cancelSheet(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.target.id === 'f-title')) { e.preventDefault(); saveSheet(); }
+  } else if (e.key === 'Escape') closeSheet();
+});
 
 $('capture').addEventListener('keydown', e => {
   const box = e.target;
-  if (e.key === 'Escape') box.value = '';
+  if (e.key === 'Escape') { e.stopPropagation(); box.value = ''; }
   if (e.key === 'Enter' && !e.isComposing && box.value.trim()) {
     send('add', e.ctrlKey ? '1' : '0', box.value.trim());
     box.value = '';
   }
 });
 $('hide').onclick = () => send('hide');
-$('badge').onclick = () => send('notes');
+$('badge').onclick = () => { $('notes').classList.add('shown'); send('seen'); };
 $('review').onclick = () => send('review');
 document.querySelectorAll('[data-link]').forEach(b => b.onclick = () => send('link', b.dataset.link));
-addEventListener('contextmenu', e => { if (e.target.id !== 'capture') e.preventDefault(); });
+addEventListener('contextmenu', e => { if (!e.target.matches('input,textarea')) e.preventDefault(); });
 send('ready');
 </script>
 </body>

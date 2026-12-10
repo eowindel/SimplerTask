@@ -77,6 +77,32 @@ namespace SimplerTasks
             return true;
         }
 
+        // Applique la fiche saisie dans la colonne. Faux si le sujet n'existe plus ou si le titre est vide.
+        public bool Update(string id, IDictionary<string, object> fields, DateTime today)
+        {
+            Topic t = Topics.FirstOrDefault(x => x.Id == id);
+            string title = Field(fields, "title");
+            if (t == null || title.Length == 0) return false;
+            t.Title = title;
+            t.Goal = Field(fields, "goal");
+            t.Now = Field(fields, "now");
+            t.Next = Field(fields, "next");
+            t.Alert = Field(fields, "alert");
+            t.Notes = Field(fields, "notes");
+            DateTime date;
+            t.Due = Dates.TryParse(Field(fields, "due"), out date) ? Dates.ToIso(date) : "";
+            int status;
+            if (int.TryParse(Field(fields, "status"), out status) && Enum.IsDefined(typeof(Status), status))
+                t.SetStatus((Status)status, today);
+            return true;
+        }
+
+        static string Field(IDictionary<string, object> fields, string name)
+        {
+            object value;
+            return fields.TryGetValue(name, out value) && value != null ? value.ToString().Trim() : "";
+        }
+
         public void MarkReviewed()
         {
             foreach (Topic t in Recent().ToList()) t.Reviewed = true;

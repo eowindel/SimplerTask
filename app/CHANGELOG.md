@@ -1,5 +1,11 @@
 # Notes de version
 
+## [0.5.0] — 2026-12-10
+
+### Améliorations
+- La fiche d'un sujet s'ouvre dans la colonne, avec la même apparence que le reste. Ctrl+Entrée enregistre, Échap annule.
+- La fenêtre de revue et les notes de version adoptent le même style.
+
 ## [0.4.0] — 2026-12-10
 
 ### Nouveautés

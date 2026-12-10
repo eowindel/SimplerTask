@@ -13,7 +13,7 @@ ref=/usr/lib/mono/4.7.1-api
 common=(-nostdlib -noconfig -codepage:utf8 -r:"$ref/mscorlib.dll" -r:"$ref/System.dll" -r:"$ref/System.Core.dll" -r:"$ref/System.Xml.dll")
 
 mkdir -p dist
-mcs "${common[@]}" -out:dist/tests.exe src/Model.cs src/Review.cs tests/Tests.cs
+mcs "${common[@]}" -out:dist/tests.exe src/Model.cs src/Review.cs src/ViewState.cs tests/Tests.cs
 mono dist/tests.exe
 rm dist/tests.exe
 
@@ -21,7 +21,7 @@ mcs "${common[@]}" -target:winexe -platform:x64 \
     -out:dist/SimplerTasks.exe \
     -win32icon:icon.ico \
     -resource:CHANGELOG.md,CHANGELOG.md \
-    -resource:ui/column.html,column.html \
+    -resource:ui/column.html,column.html -resource:ui/review.html,review.html \
     -resource:ui/effects.js,effects.js -resource:lib/three.min.js,three.min.js \
     -r:"$ref/System.Web.Extensions.dll" \
     -r:lib/Microsoft.Web.WebView2.Core.dll -r:lib/Microsoft.Web.WebView2.WinForms.dll \

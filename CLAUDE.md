@@ -3,7 +3,8 @@
 ## Organisation
 
 - `app/` : l'application (C# WinForms, un seul `.exe`). `./app/build.sh` lance les tests puis compile.
-  La colonne est une page web (`ui/column.html`) affichée par WebView2 ; ses données viennent de `ViewState.cs`.
+  La colonne (`ui/column.html`, qui contient aussi la fiche et les notes) et la revue (`ui/review.html`) sont des
+  pages web affichées par WebView2 ; leurs données viennent de `ViewState.cs` et `Review.cs`.
   Les animations 3D sont dans `ui/effects.js` (three.js 0.160, dernière version en script simple).
   Les DLL Microsoft et three.js sont dans `lib/` avec leurs licences. Le rendu se vérifie dans Chromium.
   C# 5, compilé contre les définitions du .NET Framework (pas celles de Mono).

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ma revue</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#17212b;--muted:#6b7a8c;--line:#e5eaf0;--accent:#0f766e;--accent-2:#14958a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font:600 19px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin-right:auto}
+#info{font-size:12px;color:var(--accent);font-weight:600}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:hover{background:var(--bg)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent-2)}
+button.sure{border-color:#c02a12;color:#c02a12}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{flex:1;overflow:auto;padding:20px}
+article{max-width:1000px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;box-shadow:0 8px 28px rgba(23,33,43,.07)}
+article h3{font-size:15px;margin:24px 0 10px;padding-left:10px;border-left:3px solid var(--accent);line-height:1.3}
+article h3:first-child{margin-top:0}
+article ul{padding-left:20px}
+article li{margin:3px 0}
+article p{color:var(--muted)}
+article table{width:100%;border:1px solid var(--line)!important;border-collapse:collapse}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+article th{background:var(--bg);font-size:12px;color:var(--muted)}
+article span[data-node-type=status]{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ma revue</h1>
+  <span id="info" role="status"></span>
+  <button class="primary" id="copy">Copier pour Confluence</button>
+  <button id="browser">Ouvrir dans le navigateur</button>
+  <button id="done" title="Retire les sujets terminés de « Réalisé récemment »">Revue faite</button>
+  <button id="close">Fermer</button>
+</header>
+<main><article><!--PAGE--></article></main>
+<script>
+const send = m => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
+const $ = id => document.getElementById(id);
+function say(message) { $('info').textContent = message; }
+$('copy').onclick = () => send('copy');
+$('browser').onclick = () => send('browser');
+$('close').onclick = () => send('close');
+$('done').onclick = () => {
+  const b = $('done');
+  if (!b.classList.contains('sure')) {
+    b.classList.add('sure');
+    b.textContent = 'Confirmer : vider « Réalisé »';
+    return;
+  }
+  send('done');
+};
+addEventListener('keydown', e => { if (e.key === 'Escape') send('close'); });
+addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>

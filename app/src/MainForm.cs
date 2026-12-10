@@ -28,7 +28,6 @@ namespace SimplerTasks
         string pendingNotice = "";
         readonly NotifyIcon tray = new NotifyIcon();
         readonly Timer clock = new Timer();
-        DetailForm detail;
         ReviewForm review;
         bool quitting;
         DateTime shownDay = DateTime.Today;
@@ -63,20 +62,16 @@ namespace SimplerTasks
         {
             try
             {
-                // Le profil du moteur web va dans le profil Windows, pas à côté du programme.
-                string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimplerTasks", "WebView2");
-                CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, profile);
-                await view.EnsureCoreWebView2Async(environment);
-                CoreWebView2Settings settings = view.CoreWebView2.Settings;
-                settings.AreDevToolsEnabled = false;
-                settings.AreBrowserAcceleratorKeysEnabled = false;
-                settings.IsZoomControlEnabled = false;
-                settings.IsStatusBarEnabled = false;
+                await Web.Start(view);
                 view.CoreWebView2.WebMessageReceived += Received;
-                view.CoreWebView2.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs f) { Log.Write("Moteur web arrêté : " + f.ProcessFailedKind); };
-                view.NavigateToString(Resource("column.html")
-                    .Replace("/*THREE*/", Resource("three.min.js"))
-                    .Replace("/*FX*/", Resource("effects.js")));
+                view.CoreWebView2.DOMContentLoaded += delegate
+                {
+                    string releases = new JavaScriptSerializer().Serialize(ViewState.Releases(Web.Resource("CHANGELOG.md")));
+                    view.ExecuteScriptAsync("setReleases(" + releases + ")");
+                };
+                view.NavigateToString(Web.Resource("column.html")
+                    .Replace("/*THREE*/", Web.Resource("three.min.js"))
+                    .Replace("/*FX*/", Web.Resource("effects.js")));
             }
             catch (Exception ex)
             {
@@ -84,13 +79,6 @@ namespace SimplerTasks
                 quitting = true;
                 Close();
             }
-        }
-
-        static string Resource(string name)
-        {
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
-            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
-                return reader.ReadToEnd();
         }
 
         void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -106,7 +94,21 @@ namespace SimplerTasks
             {
                 case "ready": ready = true; RefreshList(); Notify(pendingNotice); FocusCapture(); break;
                 case "hide": HideAll(); break;
-                case "notes": ShowNotes(); break;
+                case "seen":
+                    try { File.WriteAllText(SeenFile, Application.ProductVersion); }
+                    catch (Exception) { /* le point restera affiché */ }
+                    RefreshList();
+                    break;
+                case "save":
+                    Dictionary<string, object> fields = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(message[1]);
+                    if (data.Update((string)fields["id"], fields, DateTime.Today)) Save();
+                    RefreshList();
+                    break;
+                case "delete":
+                    data.Topics.RemoveAll(x => x.Id == message[1]);
+                    Save();
+                    RefreshList();
+                    break;
                 case "review": OpenReview(); break;
                 case "add":
                     if (message.Length < 3 || message[2].Trim().Length == 0) return;
@@ -115,11 +117,9 @@ namespace SimplerTasks
                     RefreshList();
                     break;
                 case "star":
-                case "open":
                     Topic t = data.Topics.FirstOrDefault(x => x.Id == message[1]);
                     if (t == null) return;
-                    if (message[0] == "open") OpenDetail(t);
-                    else if (data.ToggleStar(t)) { Save(); RefreshList(); }
+                    if (data.ToggleStar(t)) { Save(); RefreshList(); }
                     else Notify(t.IsOpen ? "Déjà 3 priorités : retires-en une d'abord." : "Un sujet terminé ne peut pas être prioritaire.");
                     break;
                 case "link":
@@ -161,13 +161,6 @@ namespace SimplerTasks
                 MessageBox.Show(this, "Impossible d'enregistrer :\n" + ex.Message + "\n\nFichier : " + store.FilePath, "SimplerTasks");
                 return false;
             }
-        }
-
-        void OpenDetail(Topic t)
-        {
-            if (detail != null && !detail.IsDisposed) detail.Close();
-            detail = new DetailForm(data, t, delegate { Save(); RefreshList(); });
-            detail.Show(this);
         }
 
         void OpenReview()
@@ -288,47 +281,6 @@ namespace SimplerTasks
         {
             try { return File.ReadAllText(SeenFile).Trim() != Application.ProductVersion; }
             catch (Exception) { return true; /* jamais ouvert, ou lecture impossible */ }
-        }
-
-        void ShowNotes()
-        {
-            StringBuilder text = new StringBuilder();
-            bool inRelease = false;
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("CHANGELOG.md"))
-            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
-            {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    if (line.StartsWith("## ")) { inRelease = true; text.AppendLine(line.Substring(3).Replace("[", "").Replace("]", "")); }
-                    else if (!inRelease) continue;
-                    else if (line.StartsWith("### ")) text.AppendLine().AppendLine(line.Substring(4).ToUpper());
-                    else if (line.StartsWith("- ")) text.AppendLine("•  " + line.Substring(2));
-                    else if (line.Trim().Length > 0) text.AppendLine("    " + line.Trim());
-                }
-            }
-
-            using (Form notes = new Form())
-            {
-                Ui.Prepare(notes);
-                notes.Text = "Notes de version";
-                notes.ClientSize = new Size(Ui.S(480), Ui.S(360));
-                notes.StartPosition = FormStartPosition.CenterScreen;
-                notes.MinimizeBox = notes.MaximizeBox = false;
-                TextBox box = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BackColor = Color.White, Text = text.ToString() };
-                box.Select(0, 0);
-                Button close = Ui.Button("Fermer", false);
-                close.Dock = DockStyle.Bottom;
-                close.DialogResult = DialogResult.OK;
-                notes.Controls.Add(box);
-                notes.Controls.Add(close);
-                notes.AcceptButton = notes.CancelButton = close;
-                notes.ShowDialog(this);
-            }
-
-            try { File.WriteAllText(SeenFile, Application.ProductVersion); }
-            catch (Exception) { /* le point restera affiché */ }
-            RefreshList();
         }
 
         // ---------- Fenêtre ----------
