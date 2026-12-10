@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimplerTasks maquette</title>
+<meta name="claude:search" content="Maquette cliquable en français d'une petite fenêtre de suivi des tâches. On y note un sujet, on suit son statut et ses priorités, puis on prépare une page de revue à copier dans Confluence. Données inventées.">
+<style>
+:root{
+  --bg:#eef1f4; --card:#ffffff; --ink:#1c2733; --muted:#64748b; --line:#dbe2ea;
+  --accent:#0f766e; --accent-ink:#ffffff; --soft:#f4f7f9; --alert:#b45309;
+  --wall:#9fb4c7; --shadow:0 12px 32px rgba(15,30,50,.22);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --card:#1a222b; --ink:#e5ebf1; --muted:#93a3b5; --line:#2c3845;
+  --accent:#2dd4bf; --accent-ink:#06201d; --soft:#222c37; --alert:#fbbf24;
+  --wall:#23313f; --shadow:0 12px 32px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 11px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.ghost{background:none;border:0;padding:2px 6px;color:var(--muted)}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=text],input[type=date],select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+
+#bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+#bar .grp{display:flex;gap:6px;align-items:center}
+#bar .lbl{color:var(--muted);font-size:12px}
+
+#desk{flex:1;position:relative;overflow:hidden;background:var(--wall);min-height:560px}
+.fake{position:absolute;left:6%;right:12px;top:11%;bottom:48px;background:var(--card);border-radius:8px;box-shadow:var(--shadow);opacity:.85;z-index:2;padding:16px 22px}
+.fake h4{margin:0 0 14px;color:var(--muted);font-weight:600}
+.fake i{display:block;height:10px;border-radius:5px;background:var(--line);margin:11px 0}
+.task{position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--card);border-top:1px solid var(--line);z-index:4}
+
+#widget{position:absolute;right:0;top:0;bottom:40px;width:380px;background:var(--card);box-shadow:var(--shadow);z-index:3;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+#widget[hidden],#tab[hidden]{display:none}
+#tab{position:absolute;right:0;top:40%;z-index:3;border-radius:8px 0 0 8px;box-shadow:var(--shadow);writing-mode:vertical-rl;padding:12px 6px}
+.whead{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--line)}
+.whead b{font-size:14px}
+.wbody{padding:6px 6px 2px;overflow:auto;flex:1}
+.sec{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);padding:8px 6px 3px;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:6px}
+.row:hover{background:var(--soft)}
+.row .t{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.star{background:none;border:0;padding:0;color:var(--muted);font-size:15px}
+.star.on{color:var(--accent)}
+.warn{color:var(--alert)}
+.wfoot{padding:9px 12px 12px;border-top:1px solid var(--line);display:grid;gap:8px}
+.hint{font-size:11px;color:var(--muted)}
+.due{font-size:11px;white-space:nowrap;border-radius:4px;padding:1px 5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.due.week{background:#fff0b3;color:#172b4d}.due.soon{background:#ffcf99;color:#4a2300}.due.late{background:#bf2600;color:#fff;font-weight:700}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap;text-transform:uppercase}
+.neutral{background:#dfe1e6;color:#253858}.blue{background:#deebff;color:#0747a6}.yellow{background:#fff0b3;color:#172b4d}
+.red{background:#ffebe6;color:#bf2600}.green{background:#e3fcef;color:#006644}
+
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:0;max-height:92vh}
+dialog::backdrop{background:rgba(8,15,25,.5)}
+#detail{width:min(560px,94vw)}
+#review{width:min(980px,96vw)}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.dbody{padding:14px 18px 18px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.form label>*{font-size:14px;color:var(--ink)}
+.full{grid-column:1/-1}
+.actions{display:flex;gap:8px;justify-content:space-between;margin-top:14px}
+#page h3{margin:20px 0 7px;font-size:16px}
+#page h3:first-child{margin-top:0}
+#page ul{margin:0;padding-left:20px}
+#page .scroll{overflow-x:auto}
+#page table{border-collapse:collapse;width:100%;min-width:640px}
+#page th,#page td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+#page th{background:var(--soft)}
+@media (max-width:640px){.form{grid-template-columns:1fr}.fake{display:none}}
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>Maquette · données inventées</strong>
+  <button id="theme">Thème clair / sombre</button>
+  <button id="reset">Remettre à zéro</button>
+  <span id="notice" class="warn" role="status"></span>
+</div>
+
+<div id="desk">
+  <div class="fake"><h4>Une autre application ouverte</h4><i style="width:70%"></i><i style="width:90%"></i><i style="width:55%"></i><i style="width:82%"></i><i style="width:64%"></i></div>
+  <div id="widget"></div>
+  <button id="tab" hidden>Mes sujets</button>
+  <div class="task"></div>
+</div>
+
+<dialog id="detail"></dialog>
+<dialog id="review">
+  <div class="dhead"><strong>Ma revue</strong>
+    <span><span id="copied" class="hint" role="status"></span> <button class="primary" id="copy">Copier pour Confluence</button> <button id="reviewed">Revue faite</button> <button data-close>Fermer</button></span>
+  </div>
+  <div class="dbody" id="page"></div>
+</dialog>
+
+<script>
+const STATUS={avenir:['À venir','neutral'],cours:['En cours','blue'],attente:['En attente','yellow'],bloque:['Bloqué','red'],fini:['Terminé','green']};
+const PASTE={neutral:'background-color:#dfe1e6;color:#253858',blue:'background-color:#deebff;color:#0747a6',yellow:'background-color:#fff0b3;color:#172b4d',red:'background-color:#ffebe6;color:#bf2600',green:'background-color:#e3fcef;color:#006644'};
+const KEY='simplertasks-maquette-2';
+const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const T=(title,status,extra={})=>({id:Math.random().toString(36).slice(2),title,status,star:false,alert:'',goal:'',now:'',next:'',due:'',notes:'',done:status==='fini'?inDays(-3):'',reviewed:false,...extra});
+const demo=()=>({hidden:false,theme:'',tasks:[
+  T('Refonte du guide d\'accueil','cours',{star:true,goal:'Rendre un nouvel arrivant autonome en une semaine',now:'Réécriture du chapitre sur les accès',next:'Relecture par un collègue',due:inDays(2)}),
+  T('Automatiser le rapport mensuel','bloque',{star:true,goal:'Passer d\'une demi-journée à 10 minutes',now:'En attente des droits de lecture',next:'Relancer le support',due:inDays(-1),alert:'Droits d\'accès à la base non obtenus : besoin d\'un appui pour débloquer'}),
+  T('Inventaire des licences','attente',{star:true,goal:'Savoir ce qui est réellement utilisé',now:'Fichier envoyé aux équipes',next:'Consolider les réponses',due:inDays(6)}),
+  T('Atelier avec les utilisateurs','avenir',{due:inDays(28)}),
+  T('Idée : modèle de compte rendu commun','avenir'),
+  T('Mise à jour de la procédure de sauvegarde','fini'),
+  T('Démonstration à l\'équipe support','fini')
+]});
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.tasks)S=demo();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const frDate=d=>d?d.split('-').reverse().join('/'):'';
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const open=()=>S.tasks.filter(t=>t.status!=='fini');
+const stars=()=>open().filter(t=>t.star);
+const active=()=>S.tasks.filter(t=>['cours','attente','bloque'].includes(t.status));
+
+const recent=()=>S.tasks.filter(t=>t.status==='fini'&&!t.reviewed);
+function due(t){
+  if(!t.due||t.status==='fini')return '';
+  const n=Math.round((new Date(t.due)-new Date(today()))/86400000);
+  const level=n<0?'late':n<=2?'soon':n<=7?'week':'';
+  const tip=n<0?'En retard de '+(-n)+' j':n===0?'Aujourd\'hui':'Dans '+n+' j';
+  return `<span class="due ${level}" title="${tip}">${frDate(t.due).slice(0,5)}</span>`;
+}
+const row=t=>`<div class="row">
+  <button class="star ${t.star?'on':''}" data-star="${t.id}" title="Priorité (3 maximum)" aria-label="Priorité">${t.star?'★':'☆'}</button>
+  <button class="t" data-open="${t.id}">${esc(t.title)}</button>
+  ${t.alert&&t.status!=='fini'?'<span class="warn" title="Arbitrage demandé">⚠</span>':''}
+  ${due(t)}
+  <span class="pill ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span></div>`;
+const section=(name,list)=>list.length?`<div class="sec">${name}</div>${list.map(row).join('')}`:'';
+const capture='<input type="text" id="capture" placeholder="Noter… puis Entrée" aria-label="Nouvelle tâche">';
+
+function render(){
+  const w=$('#widget'), rest=open().filter(t=>!t.star);
+  const body=section('Priorités',stars())+section('En cours',rest.filter(t=>t.status!=='avenir'))+section('À venir',rest.filter(t=>t.status==='avenir'))+section('Terminé depuis la dernière revue',recent());
+  const typed=$('#capture')?.value||'';
+  w.innerHTML=`<div class="whead"><b>Mes sujets</b><span class="hint">${active().length} en cours · ${open().filter(t=>t.status==='avenir').length} à venir</span><button id="hide" title="Masquer, par exemple avant un partage d'écran (Ctrl+Alt+Espace pour réafficher)">Masquer</button></div>
+    <div class="wbody">${body}</div>
+    <div class="wfoot">${capture}<span class="hint">Entrée : à venir · Ctrl+Entrée : déjà fait</span><button class="primary" data-review>Préparer la revue</button></div>`;
+  $('#capture').value=typed;
+  w.hidden=S.hidden;$('#tab').hidden=!S.hidden;
+  document.documentElement.dataset.theme=S.theme;
+  save();
+}
+
+let notice='';
+function toggleStar(t){
+  if(!t.star&&stars().length>=3){notice='Déjà 3 priorités : retires-en une d\'abord.';return}
+  t.star=!t.star;
+}
+
+function openDetail(id){
+  const t=S.tasks.find(x=>x.id===id);
+  const area=(k,l)=>`<label class="full">${l}<textarea id="f-${k}" data-f="${k}" rows="2">${esc(t[k])}</textarea></label>`;
+  $('#detail').innerHTML=`<div class="dhead"><strong>Détail du sujet</strong><button data-close>Fermer</button></div>
+  <div class="dbody"><div class="form">
+    <label class="full">Sujet<input type="text" id="f-title" data-f="title" value="${esc(t.title)}"></label>
+    <label>Statut<select id="f-status" data-f="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===t.status?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+    <label>Date prévisionnelle<input type="date" id="f-due" data-f="due" value="${t.due}"></label>
+    ${area('goal','Objectif')}${area('now','Ce que je fais actuellement')}${area('next','Prochaine étape')}
+    ${area('alert','⚠ Arbitrage ou alerte (laisser vide si aucun)')}${area('notes','Notes personnelles (jamais copiées dans la revue)')}
+  </div>
+  <div class="actions"><button data-delete="${t.id}">Supprimer</button><button class="primary" data-done="${t.id}">Marquer terminé</button></div></div>`;
+  $('#detail').dataset.id=id;
+  $('#detail').showModal();
+}
+
+function pageHtml(){
+  const pill=s=>`<span data-node-type="status" data-color="${STATUS[s][1]}" class="pill ${STATUS[s][1]}" style="${PASTE[STATUS[s][1]]};font-weight:bold">${STATUS[s][0].toUpperCase()}</span>`;
+  const ul=a=>a.length?`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p>Rien à signaler.</p>';
+  return `<h3>Mes 3 priorités</h3>${ul(stars().map(t=>esc(t.title)))}
+  <h3>Activités en cours</h3><div class="scroll"><table><tbody><tr><th>Sujet</th><th>Objectif</th><th>Statut</th><th>Ce que je fais actuellement</th><th>Prochaine étape</th></tr>
+  ${active().map(t=>`<tr><td>${esc(t.title)}</td><td>${esc(t.goal)}</td><td>${pill(t.status)}</td><td>${esc(t.now)}</td><td>${esc(t.next)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Arbitrages / alertes</h3>${ul(open().filter(t=>t.alert).map(t=>`<strong>${esc(t.title)}</strong> : ${esc(t.alert)}`))}
+  <h3>Réalisé récemment</h3>${ul(recent().map(t=>esc(t.title)))}
+  <h3>À venir</h3>${ul(open().filter(t=>t.status==='avenir').map(t=>esc(t.title)+(t.due?` (prévu le ${frDate(t.due)})`:'')))}`;
+}
+
+function setStatus(t,s){
+  t.status=s;
+  t.reviewed=false;
+  t.done=s==='fini'?today():'';
+  if(s==='fini')t.star=false;
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  const d=b.dataset, find=id=>S.tasks.find(t=>t.id===id);
+  if(b.id==='hide')S.hidden=true;
+  else if(b.id==='tab')S.hidden=false;
+  else if(b.id==='reviewed'){
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer : vider « Réalisé »';return}
+    recent().forEach(t=>t.reviewed=true);$('#review').close()
+  }
+  else if(d.star)toggleStar(find(d.star));
+  else if(d.open)return openDetail(d.open);
+  else if('review' in d){$('#page').innerHTML=pageHtml();$('#copied').textContent='';delete $('#reviewed').dataset.sure;$('#reviewed').textContent='Revue faite';return $('#review').showModal()}
+  else if('close' in d)return b.closest('dialog').close();
+  else if(d.done){setStatus(find(d.done),'fini');$('#detail').close()}
+  else if(d.delete){S.tasks=S.tasks.filter(t=>t.id!==d.delete);$('#detail').close()}
+  else if(b.id==='theme')S.theme=S.theme==='dark'?'':'dark';
+  else if(b.id==='reset')S=demo();
+  else if(b.id==='copy')return copyPage();
+  else return;
+  render();
+});
+
+$('#detail').addEventListener('input',e=>{
+  const k=e.target.dataset.f;
+  if(!k)return;
+  const t=S.tasks.find(x=>x.id===$('#detail').dataset.id);
+  if(k==='status')setStatus(t,e.target.value);else t[k]=e.target.value;
+  render();
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.altKey&&e.code==='Space'){e.preventDefault();S.hidden=!S.hidden;render();if(!S.hidden)$('#capture').focus()}
+  if(e.target.id==='capture'&&e.key==='Enter'&&e.target.value.trim()){
+    S.tasks.push(T(e.target.value.trim(),e.ctrlKey?'fini':'avenir',e.ctrlKey?{done:today()}:{}));
+    e.target.value='';render();$('#capture').focus();
+  }
+});
+
+function copyPage(){
+  const html=$('#page').innerHTML, text=$('#page').innerText;
+  const onCopy=e=>{e.preventDefault();e.clipboardData.setData('text/html',html);e.clipboardData.setData('text/plain',text)};
+  // La sélection est nécessaire à certains navigateurs pour accepter la commande de copie
+  const range=document.createRange();range.selectNodeContents($('#page'));
+  getSelection().removeAllRanges();getSelection().addRange(range);
+  document.addEventListener('copy',onCopy);
+  const ok=document.execCommand('copy');
+  document.removeEventListener('copy',onCopy);
+  getSelection().removeAllRanges();
+  $('#copied').textContent=ok?'Copié. Colle dans Confluence avec Ctrl+V.':'La copie a échoué.';
+}
+
+render();
+</script>
+</body>
+</html>

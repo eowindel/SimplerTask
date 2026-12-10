@@ -1,0 +1,8 @@
+# Notes de version
+
+## [0.1.0] — 2026-12-10
+
+### Nouveautés
+- Fenêtre en colonne, toujours devant les autres.
+- Bouton Masquer, icône près de l'horloge et raccourci Ctrl+Alt+Espace.
+- Contrôle du poste : lancement, raccourci clavier et écriture des données.
