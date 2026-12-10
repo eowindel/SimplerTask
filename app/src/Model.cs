@@ -45,6 +45,7 @@ namespace SimplerTasks
     public class Settings
     {
         public string Screen = "";   // nom de l'écran choisi, vide = principal
+        public bool Animations = true;
     }
 
     public class Data

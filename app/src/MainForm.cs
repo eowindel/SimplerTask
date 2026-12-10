@@ -74,7 +74,9 @@ namespace SimplerTasks
                 settings.IsStatusBarEnabled = false;
                 view.CoreWebView2.WebMessageReceived += Received;
                 view.CoreWebView2.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs f) { Log.Write("Moteur web arrêté : " + f.ProcessFailedKind); };
-                view.NavigateToString(Resource("column.html"));
+                view.NavigateToString(Resource("column.html")
+                    .Replace("/*THREE*/", Resource("three.min.js"))
+                    .Replace("/*FX*/", Resource("effects.js")));
             }
             catch (Exception ex)
             {
@@ -225,6 +227,10 @@ namespace SimplerTasks
             startup.Click += delegate { SetStartup(!StartsWithWindows()); };
             menu.Opening += delegate { startup.Checked = StartsWithWindows(); };
             menu.Items.Add(startup);
+            ToolStripMenuItem animations = new ToolStripMenuItem("Animations 3D");
+            animations.Click += delegate { data.Settings.Animations = !data.Settings.Animations; Save(); RefreshList(); };
+            menu.Opening += delegate { animations.Checked = data.Settings.Animations; };
+            menu.Items.Add(animations);
             menu.Items.Add("Ouvrir le dossier des données", null, delegate
             {
                 try { System.Diagnostics.Process.Start(Path.GetDirectoryName(store.FilePath)); }

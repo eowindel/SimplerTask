@@ -22,16 +22,17 @@ mcs "${common[@]}" -target:winexe -platform:x64 \
     -win32icon:icon.ico \
     -resource:CHANGELOG.md,CHANGELOG.md \
     -resource:ui/column.html,column.html \
+    -resource:ui/effects.js,effects.js -resource:lib/three.min.js,three.min.js \
     -r:"$ref/System.Web.Extensions.dll" \
     -r:lib/Microsoft.Web.WebView2.Core.dll -r:lib/Microsoft.Web.WebView2.WinForms.dll \
     -r:"$ref/System.Windows.Forms.dll" -r:"$ref/System.Drawing.dll" \
     src/*.cs
-cp portal.json SimplerTasks.exe.config lib/*.dll lib/WebView2-*.txt dist/
+cp portal.json SimplerTasks.exe.config lib/*.dll lib/*.txt dist/
 
 # Une archive prête à décompresser : un dossier SimplerTasks avec tout ce qu'il faut.
 rm -rf dist/zip dist/SimplerTasks-*.zip
 mkdir -p dist/zip/SimplerTasks
-cp dist/*.exe dist/*.config dist/*.dll dist/portal.json dist/WebView2-*.txt dist/zip/SimplerTasks/
+cp dist/*.exe dist/*.config dist/*.dll dist/portal.json dist/*.txt dist/zip/SimplerTasks/
 (cd dist/zip && python3 -I -m zipfile -c "../SimplerTasks-$code.zip" SimplerTasks)
 rm -rf dist/zip
 echo "OK : $PWD/dist/SimplerTasks.exe (v$code)"

@@ -19,7 +19,8 @@ namespace SimplerTasks
                 { "sections", sections },
                 { "counts", data.Active().Count() + " en cours · " + data.Upcoming().Count() + " à venir" },
                 { "version", version },
-                { "unread", unread }
+                { "unread", unread },
+                { "animations", data.Settings.Animations }
             };
         }
 

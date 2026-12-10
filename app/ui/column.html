@@ -58,6 +58,7 @@ kbd{font:inherit;font-weight:600}
 #review:hover{background:var(--accent-2)}
 footer{background:var(--card);text-align:center;font-size:11px;color:var(--muted);padding:0 8px 10px}
 footer button{color:var(--accent)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
 @media (prefers-reduced-motion:reduce){.item{transition:none}.item:hover{transform:none}}
 </style>
 </head>
@@ -74,6 +75,8 @@ footer button{color:var(--accent)}
 <footer>© 2026 casarou · Licence MIT<br>
   <button data-link="https://casarou.com">casarou.com</button> · <button data-link="mailto:contact@casarou.com">contact@casarou.com</button></footer>
 
+<script>/*THREE*/</script>
+<script>/*FX*/</script>
 <script>
 const host = window.chrome && window.chrome.webview;
 const send = (...parts) => host && host.postMessage(parts.join('\n'));
@@ -88,6 +91,7 @@ function el(tag, className, text) {
 
 function item(t) {
   const row = el('div', 'item');
+  row.dataset.id = t.id;
   const star = el('button', 'star' + (t.star ? ' on' : ''), t.star ? '★' : '☆');
   star.title = 'Priorité (3 maximum)';
   star.onclick = () => send('star', t.id);
@@ -112,8 +116,45 @@ function item(t) {
   return row;
 }
 
+// Ce qui a changé depuis l'affichage précédent, pour déclencher la bonne animation.
+let known = null;
+
+function changes(before, after) {
+  const found = [];
+  for (const [id, t] of after) {
+    const old = before.get(id);
+    if (!old) found.push([t.color === 'green' ? 'done' : 'create', t]);
+    else if (old.color !== t.color) found.push([t.color === 'green' ? 'done' : 'status', t]);
+    else if (old.due !== t.due && t.color !== 'green') found.push(['date', t, old]);
+    else if (!old.star && t.star) found.push(['star', t]);
+  }
+  // Un sujet terminé qui disparaît sort d'une revue : ce n'est pas une suppression.
+  for (const [id, t] of before) if (!after.has(id) && t.color !== 'green') found.push(['remove', t]);
+  return found;
+}
+
+function positions() {
+  return new Map([...document.querySelectorAll('.item')].map(row => {
+    const box = row.getBoundingClientRect();
+    return [row.dataset.id, { x: box.left + box.width / 2, y: box.top + box.height / 2 }];
+  }));
+}
+
+function animate(found, places) {
+  const area = $('list').getBoundingClientRect();
+  for (const [name, t, old] of found.slice(0, 3)) {
+    const place = places.get(t.id) || { x: innerWidth / 2, y: innerHeight / 2 };
+    const y = Math.max(area.top + 40, Math.min(area.bottom - 40, place.y));
+    FX.play(name, place.x, y, { color: t.color, level: t.level, due: t.due, before: old && old.due });
+  }
+}
+
 // Appelée par l'application à chaque changement. La zone de saisie n'est jamais reconstruite.
 function render(state) {
+  const items = new Map(state.sections.flatMap(s => s.items).map(t => [t.id, t]));
+  const found = known && state.animations ? changes(known, items) : [];
+  known = items;
+  const gone = positions();
   const list = $('list'), top = list.scrollTop;
   list.textContent = '';
   for (const section of state.sections) {
@@ -123,6 +164,12 @@ function render(state) {
   }
   if (!state.sections.length) list.append(el('div', 'empty', 'Rien pour le moment. Note ton premier sujet ci-dessous.'));
   list.scrollTop = top;
+  if (found.length) {
+    const first = found[0][1];
+    const row = list.querySelector('[data-id="' + first.id + '"]');
+    if (row) row.scrollIntoView({ block: 'nearest' });
+    animate(found, new Map([...gone, ...positions()]));
+  }
   $('counts').textContent = state.counts;
   $('badge').textContent = state.version;
   $('badge').className = state.unread ? 'unread' : '';

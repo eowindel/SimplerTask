@@ -1,5 +1,11 @@
 # Notes de version
 
+## [0.4.0] — 2026-12-10
+
+### Nouveautés
+- Animations 3D à la création d'un sujet, au changement de date ou de statut, quand un sujet est terminé, devient prioritaire ou est supprimé.
+- Elles se désactivent par un clic droit sur l'icône près de l'horloge, « Animations 3D ».
+
 ## [0.3.0] — 2026-12-10
 
 ### Améliorations
